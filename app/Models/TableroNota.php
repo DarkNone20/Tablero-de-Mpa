@@ -11,5 +11,6 @@ class TableroNota extends Model
         'contenido',
         'tipo',
         'fecha',
+        'fecha_fin',
     ];
 }

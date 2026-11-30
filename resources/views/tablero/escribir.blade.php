@@ -17,7 +17,7 @@
                 <h1 class="text-2xl md:text-3xl font-extrabold tracking-wide bg-gradient-to-r from-indigo-300 via-indigo-400 to-purple-400 bg-clip-text text-transparent">
                     PANEL DE CONTROL DEL TABLERO
                 </h1>
-                <p class="text-xs text-slate-400 mt-1">Gestión de mensajes fijos, programación diaria y pruebas de software</p>
+                <p class="text-xs text-slate-400 mt-1">Gestión de mensajes fijos, programación por rango de fechas y pruebas de software</p>
             </div>
 
             <a href="{{ route('tablero.mostrar') }}" target="_blank"
@@ -39,6 +39,17 @@
             </div>
         @endif
 
+        <!-- Alerta de validación -->
+        @if($errors->any())
+            <div class="bg-red-950/80 border border-red-500/40 text-red-300 px-4 py-3 rounded-xl mb-6 text-sm">
+                <ul class="list-disc list-inside">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         <!-- Formulario de creación -->
         <section class="bg-slate-900/75 backdrop-blur-md border border-slate-800 p-6 rounded-2xl shadow-xl mb-8">
             <div class="flex items-center gap-2.5 border-b border-slate-800 pb-4 mb-5">
@@ -48,24 +59,33 @@
 
             <form action="{{ route('tablero.guardar') }}" method="POST" class="space-y-5">
                 @csrf
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div>
                         <label for="tipoSelector" class="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-2">
                             Tipo de Información
                         </label>
                         <select name="tipo" id="tipoSelector" onchange="toggleCamposCrear()"
                                 class="w-full bg-slate-950/80 hover:bg-slate-950 border border-slate-700/80 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm transition-all outline-none cursor-pointer">
-                            <option value="fecha">Por Fecha (Solo se muestra ese día)</option>
+                            <option value="fecha">Por Fecha (Rango de días)</option>
                             <option value="general">General (Fija / Permanente)</option>
                             <option value="pruebas_software">Prueba de Software (Por fecha)</option>
                         </select>
                     </div>
 
-                    <div id="campoFecha">
+                    <div id="campoFechaInicio">
                         <label for="inputFechaCrear" class="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-2">
-                            Fecha a mostrar
+                            Fecha Inicio
                         </label>
                         <input type="date" id="inputFechaCrear" name="fecha" value="{{ $fechaSeleccionada }}"
+                               onchange="sincronizarFechaFinCrear()"
+                               class="w-full bg-slate-950/80 hover:bg-slate-950 border border-slate-700/80 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm transition-all outline-none cursor-pointer [color-scheme:dark]">
+                    </div>
+
+                    <div id="campoFechaFin">
+                        <label for="inputFechaFinCrear" class="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-2">
+                            Fecha Fin
+                        </label>
+                        <input type="date" id="inputFechaFinCrear" name="fecha_fin" value="{{ $fechaSeleccionada }}" min="{{ $fechaSeleccionada }}"
                                class="w-full bg-slate-950/80 hover:bg-slate-950 border border-slate-700/80 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm transition-all outline-none cursor-pointer [color-scheme:dark]">
                     </div>
 
@@ -101,7 +121,7 @@
         <!-- Barra de filtro global de fecha -->
         <div class="flex flex-wrap justify-between items-center gap-3 bg-slate-900/50 border border-slate-800/80 px-5 py-3 rounded-2xl mb-6">
             <span class="text-xs font-medium uppercase tracking-wider text-slate-400">
-                Mostrando programación y pruebas del día:
+                Mostrando programación y pruebas vigentes para el día:
             </span>
             <form method="GET" action="{{ route('tablero.escribir') }}" class="flex items-center gap-2">
                 <input type="date" name="fecha" value="{{ $fechaSeleccionada }}" onchange="this.form.submit()"
@@ -129,6 +149,7 @@
                              data-contenido="{{ $item->contenido }}"
                              data-tipo="general"
                              data-fecha=""
+                             data-fecha-fin=""
                              title="Haz clic para editar"
                              class="group cursor-pointer bg-slate-950/70 hover:bg-slate-900/90 border border-slate-800/80 hover:border-amber-500/40 p-4 rounded-xl border-l-4 border-l-amber-400 flex justify-between items-start gap-3 transition-all duration-200 shadow-md">
                             <div class="min-w-0 flex-1">
@@ -172,9 +193,13 @@
                              data-contenido="{{ $item->contenido }}"
                              data-tipo="fecha"
                              data-fecha="{{ $item->fecha }}"
+                             data-fecha-fin="{{ $item->fecha_fin ?? $item->fecha }}"
                              title="Haz clic para editar"
                              class="group cursor-pointer bg-slate-950/70 hover:bg-slate-900/90 border border-slate-800/80 hover:border-indigo-500/40 p-4 rounded-xl border-l-4 border-l-indigo-400 flex justify-between items-start gap-3 transition-all duration-200 shadow-md">
                             <div class="min-w-0 flex-1">
+                                <span class="inline-block text-[11px] font-mono text-indigo-300/90 bg-indigo-950/80 border border-indigo-500/30 px-2 py-0.5 rounded mb-1.5">
+                                    {{ $item->fecha }}{{ ($item->fecha_fin && $item->fecha_fin !== $item->fecha) ? ' → ' . $item->fecha_fin : '' }}
+                                </span>
                                 @if($item->titulo)
                                     <p class="font-bold text-indigo-300 group-hover:text-indigo-200 text-base mb-1 transition-colors">{{ $item->titulo }}</p>
                                 @endif
@@ -215,9 +240,13 @@
                              data-contenido="{{ $item->contenido }}"
                              data-tipo="pruebas_software"
                              data-fecha="{{ $item->fecha }}"
+                             data-fecha-fin="{{ $item->fecha_fin ?? $item->fecha }}"
                              title="Haz clic para editar"
                              class="group cursor-pointer bg-slate-950/70 hover:bg-slate-900/90 border border-slate-800/80 hover:border-emerald-500/40 p-4 rounded-xl border-l-4 border-l-emerald-400 flex justify-between items-start gap-3 transition-all duration-200 shadow-md">
                             <div class="min-w-0 flex-1">
+                                <span class="inline-block text-[11px] font-mono text-emerald-300/90 bg-emerald-950/80 border border-emerald-500/30 px-2 py-0.5 rounded mb-1.5">
+                                    {{ $item->fecha }}{{ ($item->fecha_fin && $item->fecha_fin !== $item->fecha) ? ' → ' . $item->fecha_fin : '' }}
+                                </span>
                                 @if($item->titulo)
                                     <p class="font-bold text-emerald-300 group-hover:text-emerald-200 text-sm mb-1 transition-colors">
                                         Prof. {{ $item->titulo }}
@@ -263,24 +292,32 @@
                 @csrf
                 @method('PUT')
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="editTipo" class="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-2">
+                        Tipo de Información
+                    </label>
+                    <select name="tipo" id="editTipo" onchange="toggleCamposEditar()"
+                            class="w-full bg-slate-950/80 hover:bg-slate-950 border border-slate-700/80 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm transition-all outline-none cursor-pointer">
+                        <option value="fecha">Por Fecha (Rango de días)</option>
+                        <option value="general">General (Fija / Permanente)</option>
+                        <option value="pruebas_software">Prueba de Software (Por fecha)</option>
+                    </select>
+                </div>
+
+                <div id="editGrupoFechas" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label for="editTipo" class="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-2">
-                            Tipo de Información
+                        <label for="editFecha" class="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-2">
+                            Fecha Inicio
                         </label>
-                        <select name="tipo" id="editTipo" onchange="toggleCamposEditar()"
-                                class="w-full bg-slate-950/80 hover:bg-slate-950 border border-slate-700/80 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm transition-all outline-none cursor-pointer">
-                            <option value="fecha">Por Fecha (Solo ese día)</option>
-                            <option value="general">General (Fija / Permanente)</option>
-                            <option value="pruebas_software">Prueba de Software (Por fecha)</option>
-                        </select>
+                        <input type="date" name="fecha" id="editFecha" onchange="sincronizarFechaFinEditar()"
+                               class="w-full bg-slate-950/80 hover:bg-slate-950 border border-slate-700/80 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm transition-all outline-none cursor-pointer [color-scheme:dark]">
                     </div>
 
-                    <div id="editCampoFecha">
-                        <label for="editFecha" class="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-2">
-                            Fecha a mostrar
+                    <div>
+                        <label for="editFechaFin" class="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-2">
+                            Fecha Fin
                         </label>
-                        <input type="date" name="fecha" id="editFecha"
+                        <input type="date" name="fecha_fin" id="editFechaFin"
                                class="w-full bg-slate-950/80 hover:bg-slate-950 border border-slate-700/80 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm transition-all outline-none cursor-pointer [color-scheme:dark]">
                     </div>
                 </div>
@@ -316,12 +353,23 @@
     </div>
 
     <script>
+        function sincronizarFechaFinCrear() {
+            const inicio = document.getElementById('inputFechaCrear');
+            const fin = document.getElementById('inputFechaFinCrear');
+            fin.min = inicio.value;
+            if (!fin.value || fin.value < inicio.value) {
+                fin.value = inicio.value;
+            }
+        }
+
         function toggleCamposCrear() {
             const tipo = document.getElementById('tipoSelector').value;
             const labelTitulo = document.getElementById('labelTituloCrear');
             const inputTitulo = document.getElementById('inputTitulo');
+            const esGeneral = (tipo === 'general');
 
-            document.getElementById('campoFecha').style.display = (tipo === 'general') ? 'none' : 'block';
+            document.getElementById('campoFechaInicio').style.display = esGeneral ? 'none' : 'block';
+            document.getElementById('campoFechaFin').style.display = esGeneral ? 'none' : 'block';
 
             if (tipo === 'pruebas_software') {
                 labelTitulo.textContent = 'Nombre del Profesor';
@@ -337,13 +385,22 @@
         const formEditar = document.getElementById('formEditar');
         const editTipo = document.getElementById('editTipo');
         const editFecha = document.getElementById('editFecha');
-        const editCampoFecha = document.getElementById('editCampoFecha');
+        const editFechaFin = document.getElementById('editFechaFin');
+        const editGrupoFechas = document.getElementById('editGrupoFechas');
         const labelTituloEditar = document.getElementById('labelTituloEditar');
         const editTitulo = document.getElementById('editTitulo');
         const editContenido = document.getElementById('editContenido');
 
+        function sincronizarFechaFinEditar() {
+            editFechaFin.min = editFecha.value;
+            if (!editFechaFin.value || editFechaFin.value < editFecha.value) {
+                editFechaFin.value = editFecha.value;
+            }
+        }
+
         function toggleCamposEditar() {
-            editCampoFecha.style.display = (editTipo.value === 'general') ? 'none' : 'block';
+            const esGeneral = (editTipo.value === 'general');
+            editGrupoFechas.style.display = esGeneral ? 'none' : 'grid';
 
             if (editTipo.value === 'pruebas_software') {
                 labelTituloEditar.textContent = 'Nombre del Profesor';
@@ -362,6 +419,8 @@
             editContenido.value = elemento.dataset.contenido || '';
             editTipo.value = elemento.dataset.tipo || 'fecha';
             editFecha.value = elemento.dataset.fecha || '{{ $fechaSeleccionada }}';
+            editFechaFin.value = elemento.dataset.fechaFin || editFecha.value;
+            editFechaFin.min = editFecha.value;
 
             toggleCamposEditar();
 
