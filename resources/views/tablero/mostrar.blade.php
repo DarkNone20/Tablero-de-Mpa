@@ -5,6 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tablero Informativo</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .vista-animada {
+            transition: opacity 0.55s ease, transform 0.55s ease;
+        }
+        .vista-saliendo {
+            opacity: 0;
+            transform: translateY(10px) scale(0.99);
+        }
+        .vista-activa {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    </style>
 </head>
 <body class="bg-slate-950 text-white min-h-screen p-3 sm:p-6 relative overflow-x-hidden">
     <!-- Resplandor ambiental sutil de fondo -->
@@ -12,18 +25,20 @@
 
     <div class="max-w-[1600px] mx-auto">
         <!-- Barra superior fluida y adaptable -->
-        <header class="relative flex flex-col xl:flex-row items-center justify-center bg-slate-900/80 backdrop-blur-md px-4 sm:px-6 py-4 rounded-2xl mb-6 border border-slate-800 shadow-xl gap-3 sm:gap-4">
+        <header class="relative overflow-hidden flex flex-col xl:flex-row items-center justify-center bg-slate-900/80 backdrop-blur-md px-4 sm:px-6 py-4 rounded-2xl mb-6 border border-slate-800 shadow-xl gap-3 sm:gap-4">
             
-            <!-- Título con tamaño fluido (clamp) que nunca se desborda -->
+            <!-- Título con tamaño fluido (clamp) -->
             <div class="w-full xl:px-56 text-center">
                 <h1 class="text-[clamp(1.25rem,3vw,2.5rem)] leading-tight font-extrabold tracking-wider bg-gradient-to-r from-indigo-300 via-indigo-400 to-purple-400 bg-clip-text text-transparent break-words">
                     TABLERO DE INFORMACIÓN DE MPA
                 </h1>
                 <p class="text-[11px] sm:text-xs text-slate-400 mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-                    <span>Actualización automática cada 5s</span>
-                    <span class="hidden sm:inline">•</span>
-                    <span>Última sync: <span id="ultimaHora" class="text-slate-300 font-mono">--:--:--</span></span>
+                    <span>Sync cada 5s</span>
+                    <span>•</span>
+                    <span>Última: <span id="ultimaHora" class="text-slate-300 font-mono">--:--:--</span></span>
+                    <span>•</span>
+                    <span class="text-indigo-300 font-medium">Siguiente vista en <span id="contadorSegundos" class="font-mono font-bold text-white">10</span>s</span>
                 </p>
             </div>
 
@@ -35,10 +50,15 @@
                 <input type="date" id="filtroFecha" value="{{ $fechaSeleccionada }}"
                        class="bg-slate-800/90 hover:bg-slate-800 border border-slate-700 hover:border-indigo-500/60 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 text-slate-100 rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-medium shadow-inner transition-all duration-200 outline-none cursor-pointer [color-scheme:dark]">
             </div>
+
+            <!-- Barra de progreso fluida en el borde inferior del encabezado -->
+            <div class="absolute bottom-0 left-0 right-0 h-1 bg-slate-800/90">
+                <div id="barraProgreso" style="width: 0%;" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-400 transition-[width] duration-100 linear"></div>
+            </div>
         </header>
 
-        <!-- Contenedor principal en 2 columnas -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start">
+        <!-- DIAPOSITIVA 1: Contenedor principal en 2 columnas (General + Programación) -->
+        <div id="vistaPrincipal" class="vista-animada vista-activa grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start">
             
             <!-- Bloque 1: Información General -->
             <section class="bg-slate-900/75 backdrop-blur-md border border-amber-500/30 rounded-2xl p-4 sm:p-6 shadow-xl min-w-0">
@@ -69,8 +89,8 @@
 
         </div>
 
-        <!-- Bloque 3: Pruebas de Software (Oculto automáticamente cuando no hay pruebas en la fecha) -->
-        <section id="seccionPruebasSoftware" class="hidden mt-4 sm:mt-6 bg-slate-900/75 backdrop-blur-md border border-emerald-500/30 rounded-2xl p-4 sm:p-6 shadow-xl min-w-0">
+        <!-- DIAPOSITIVA 2: Pruebas de Software a pantalla completa -->
+        <section id="seccionPruebasSoftware" class="vista-animada vista-saliendo hidden bg-slate-900/75 backdrop-blur-md border border-emerald-500/30 rounded-2xl p-4 sm:p-6 shadow-xl min-w-0">
             <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-800 pb-3 sm:pb-4 mb-4 sm:mb-5">
                 <div class="flex items-center gap-2.5 min-w-0">
                     <span class="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.6)] shrink-0"></span>
@@ -80,12 +100,15 @@
                     {{ $fechaSeleccionada }}
                 </span>
             </div>
-            <div id="contenedorPruebasSoftware" class="grid grid-cols-1 gap-3 sm:gap-4 items-stretch"></div>
+            <div id="contenedorPruebasSoftware" class="grid grid-cols-1 gap-3 sm:gap-4 items-stretch">
+                <p class="text-slate-400 text-sm">Cargando...</p>
+            </div>
         </section>
     </div>
 
     <script>
         const inputFecha = document.getElementById('filtroFecha');
+        const vistaPrincipal = document.getElementById('vistaPrincipal');
         const contenedorGeneral = document.getElementById('contenedorGeneral');
         const contenedorFecha = document.getElementById('contenedorFecha');
         const seccionPruebasSoftware = document.getElementById('seccionPruebasSoftware');
@@ -93,6 +116,13 @@
         const etiquetaFecha = document.getElementById('etiquetaFecha');
         const etiquetaFechaPruebas = document.getElementById('etiquetaFechaPruebas');
         const ultimaHora = document.getElementById('ultimaHora');
+        const barraProgreso = document.getElementById('barraProgreso');
+        const contadorSegundos = document.getElementById('contadorSegundos');
+
+        const DURACION_MS = 10000; // 10 segundos por pantalla
+        let vistaActual = 0;       // 0 = General + Programación, 1 = Pruebas de Software
+        let tiempoTranscurrido = 0;
+        let enTransicion = false;
 
         function escapeHTML(str) {
             if (!str) return '';
@@ -101,7 +131,6 @@
             }[tag]));
         }
 
-        // Ajusta el tamaño del texto según la cantidad de elementos y longitud del texto
         function obtenerClasesTexto(totalItems, longitudTexto) {
             if (totalItems === 1 && longitudTexto < 180) {
                 return 'text-sm sm:text-base xl:text-xl';
@@ -111,6 +140,51 @@
             }
             return 'text-xs sm:text-sm xl:text-base';
         }
+
+        function ejecutarAnimacionCambio(nuevaVista) {
+            if (enTransicion || nuevaVista === vistaActual) return;
+            enTransicion = true;
+
+            const saliente = vistaActual === 0 ? vistaPrincipal : seccionPruebasSoftware;
+            const entrante = nuevaVista === 0 ? vistaPrincipal : seccionPruebasSoftware;
+
+            // 1. Animación de salida de la pantalla actual
+            saliente.classList.remove('vista-activa');
+            saliente.classList.add('vista-saliendo');
+
+            setTimeout(() => {
+                // 2. Intercambiar visibilidad
+                saliente.classList.add('hidden');
+                entrante.classList.remove('hidden');
+
+                // Forzar reflow para que la transición de entrada se ejecute suave
+                void entrante.offsetWidth;
+
+                entrante.classList.remove('vista-saliendo');
+                entrante.classList.add('vista-activa');
+
+                vistaActual = nuevaVista;
+                enTransicion = false;
+            }, 450);
+        }
+
+        // Reloj independiente cada 100ms para mover la barra fluida y cambiar cada 10s exactos
+        setInterval(() => {
+            if (enTransicion) return;
+
+            tiempoTranscurrido += 100;
+            const porcentaje = Math.min(100, (tiempoTranscurrido / DURACION_MS) * 100);
+            const segundosRestantes = Math.max(1, Math.ceil((DURACION_MS - tiempoTranscurrido) / 1000));
+
+            barraProgreso.style.width = porcentaje + '%';
+            contadorSegundos.textContent = segundosRestantes;
+
+            if (tiempoTranscurrido >= DURACION_MS) {
+                tiempoTranscurrido = 0;
+                barraProgreso.style.width = '0%';
+                ejecutarAnimacionCambio(vistaActual === 0 ? 1 : 0);
+            }
+        }, 100);
 
         async function actualizarTablero() {
             const fecha = inputFecha.value;
@@ -138,7 +212,7 @@
                     }).join('');
                 }
 
-                // 2. Renderizar Información Por Fecha (ajusta columnas según cantidad de elementos)
+                // 2. Renderizar Información Por Fecha
                 const totalFecha = data.porFecha.length;
                 if (totalFecha === 0) {
                     contenedorFecha.className = 'grid grid-cols-1 gap-3 sm:gap-4 items-stretch';
@@ -165,14 +239,18 @@
                     }).join('');
                 }
 
-                // 3. Renderizar Pruebas de Software (oculta si está vacío y ajusta columnas según cantidad)
+                // 3. Renderizar Pruebas de Software
                 const totalPruebas = data.pruebasSoftware ? data.pruebasSoftware.length : 0;
                 if (totalPruebas === 0) {
-                    seccionPruebasSoftware.classList.add('hidden');
-                    contenedorPruebasSoftware.innerHTML = '';
+                    contenedorPruebasSoftware.className = 'grid grid-cols-1 gap-3 sm:gap-4 items-stretch';
+                    contenedorPruebasSoftware.innerHTML = `
+                        <div class="flex flex-col items-center justify-center py-16 text-slate-500">
+                            <svg class="w-12 h-12 mb-3 text-slate-600" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 17.25v1.007a3 3 0 0 1-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0 1 15 18.257V17.25m6-12V15a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 15V5.25m18 0A2.25 2.25 0 0 0 18.75 3H5.25A2.25 2.25 0 0 0 3 5.25m18 0V12a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 12V5.25" />
+                            </svg>
+                            <p class="italic text-sm text-center">No hay pruebas de software programadas para esta fecha.</p>
+                        </div>`;
                 } else {
-                    seccionPruebasSoftware.classList.remove('hidden');
-
                     if (totalPruebas === 1) {
                         contenedorPruebasSoftware.className = 'grid grid-cols-1 gap-3 sm:gap-4 items-stretch';
                     } else if (totalPruebas === 2) {
@@ -203,10 +281,8 @@
             }
         }
 
-        // Actualizar inmediatamente si el usuario cambia el selector de fecha
         inputFecha.addEventListener('change', actualizarTablero);
 
-        // Carga inicial y ciclo cada 5 segundos (5000 ms)
         actualizarTablero();
         setInterval(actualizarTablero, 5000);
     </script>
