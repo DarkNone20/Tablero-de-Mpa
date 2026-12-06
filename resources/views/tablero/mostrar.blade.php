@@ -108,6 +108,12 @@
 
     <script>
         const inputFecha = document.getElementById('filtroFecha');
+
+        // Fecha actual calculada por Laravel (zona horaria del servidor).
+        let fechaDelSistema = @json($fechaSistema);
+
+        // Al abrir el tablero, iniciar siempre en la fecha actual.
+        inputFecha.value = fechaDelSistema;
         const vistaPrincipal = document.getElementById('vistaPrincipal');
         const contenedorGeneral = document.getElementById('contenedorGeneral');
         const contenedorFecha = document.getElementById('contenedorFecha');
@@ -123,6 +129,7 @@
         let vistaActual = 0;       // 0 = General + Programación, 1 = Pruebas de Software
         let tiempoTranscurrido = 0;
         let enTransicion = false;
+        let actualizacionEnCurso = false;
 
         function escapeHTML(str) {
             if (!str) return '';
@@ -187,15 +194,48 @@
         }, 100);
 
         async function actualizarTablero() {
-            const fecha = inputFecha.value;
-            etiquetaFecha.textContent = fecha;
-            etiquetaFechaPruebas.textContent = fecha;
+            // Evita que se ejecuten varias consultas simultáneamente.
+            if (actualizacionEnCurso) return;
+            actualizacionEnCurso = true;
 
             try {
-                const response = await fetch(`{{ route('tablero.datos') }}?fecha=${fecha}`);
-                const data = await response.json();
+                let fecha = inputFecha.value || fechaDelSistema;
 
-                ultimaHora.textContent = data.hora;
+                // Primera consulta: además de los datos, el servidor informa la fecha real.
+                let response = await fetch(`{{ route('tablero.datos') }}?fecha=${encodeURIComponent(fecha)}`, {
+                    cache: 'no-store',
+                    headers: { 'Accept': 'application/json' }
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Error HTTP ${response.status}`);
+                }
+
+                let data = await response.json();
+
+                // Si cambió el día o el tablero abrió con una fecha anterior,
+                // actualizar el selector y consultar nuevamente con la fecha actual.
+                if (data.fechaActual && data.fechaActual !== fechaDelSistema) {
+                    fechaDelSistema = data.fechaActual;
+                    inputFecha.value = fechaDelSistema;
+                    fecha = fechaDelSistema;
+
+                    response = await fetch(`{{ route('tablero.datos') }}?fecha=${encodeURIComponent(fecha)}`, {
+                        cache: 'no-store',
+                        headers: { 'Accept': 'application/json' }
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`Error HTTP ${response.status}`);
+                    }
+
+                    data = await response.json();
+                }
+
+                // Mostrar la fecha que realmente se está consultando.
+                etiquetaFecha.textContent = fecha;
+                etiquetaFechaPruebas.textContent = fecha;
+                ultimaHora.textContent = data.hora ?? '--:--:--';
 
                 // 1. Renderizar Información General
                 if (data.generales.length === 0) {
@@ -278,6 +318,8 @@
                 }
             } catch (error) {
                 console.error('Error al actualizar el tablero:', error);
+            } finally {
+                actualizacionEnCurso = false;
             }
         }
 

@@ -9,7 +9,7 @@ class TableroController extends Controller
 {
     public function escribir(Request $request)
     {
-        $fechaSeleccionada =$request->input('fecha', now()->toDateString());
+        $fechaSeleccionada = $request->input('fecha', now()->toDateString());
 
         $generales = TableroNota::where('tipo', 'general')
             ->latest()
@@ -18,10 +18,11 @@ class TableroController extends Controller
         $porFecha = TableroNota::where('tipo', 'fecha')
             ->whereDate('fecha', '<=', $fechaSeleccionada)
             ->where(function ($q) use ($fechaSeleccionada) {
-                $q->whereDate('fecha_fin', '>=',$fechaSeleccionada)
-                  ->orWhere(function ($q2) use ($fechaSeleccionada) {
-                      $q2->whereNull('fecha_fin')->whereDate('fecha',$fechaSeleccionada);
-                  });
+                $q->whereDate('fecha_fin', '>=', $fechaSeleccionada)
+                    ->orWhere(function ($q2) use ($fechaSeleccionada) {
+                        $q2->whereNull('fecha_fin')
+                            ->whereDate('fecha', $fechaSeleccionada);
+                    });
             })
             ->latest()
             ->get();
@@ -29,15 +30,21 @@ class TableroController extends Controller
         $pruebasSoftware = TableroNota::where('tipo', 'pruebas_software')
             ->whereDate('fecha', '<=', $fechaSeleccionada)
             ->where(function ($q) use ($fechaSeleccionada) {
-                $q->whereDate('fecha_fin', '>=',$fechaSeleccionada)
-                  ->orWhere(function ($q2) use ($fechaSeleccionada) {
-                      $q2->whereNull('fecha_fin')->whereDate('fecha',$fechaSeleccionada);
-                  });
+                $q->whereDate('fecha_fin', '>=', $fechaSeleccionada)
+                    ->orWhere(function ($q2) use ($fechaSeleccionada) {
+                        $q2->whereNull('fecha_fin')
+                            ->whereDate('fecha', $fechaSeleccionada);
+                    });
             })
             ->latest()
             ->get();
 
-        return view('tablero.escribir', compact('generales', 'porFecha', 'pruebasSoftware', 'fechaSeleccionada'));
+        return view('tablero.escribir', compact(
+            'generales',
+            'porFecha',
+            'pruebasSoftware',
+            'fechaSeleccionada'
+        ));
     }
 
     public function guardar(Request $request)
@@ -50,20 +57,25 @@ class TableroController extends Controller
             'fecha_fin' => 'nullable|date|after_or_equal:fecha',
         ]);
 
-        $esPorFecha = in_array($request->tipo, ['fecha', 'pruebas_software']);
+        $esPorFecha = in_array($request->tipo, [
+            'fecha',
+            'pruebas_software'
+        ]);
 
         TableroNota::create([
             'titulo'    => $request->titulo,
             'contenido' => $request->contenido,
             'tipo'      => $request->tipo,
             'fecha'     => $esPorFecha ? $request->fecha : null,
-            'fecha_fin' => $esPorFecha ? ($request->fecha_fin ?: $request->fecha) : null,
+            'fecha_fin' => $esPorFecha
+                ? ($request->fecha_fin ?: $request->fecha)
+                : null,
         ]);
 
         return back()->with('success', 'Información agregada al tablero.');
     }
 
-    public function actualizar(Request $request,$id)
+    public function actualizar(Request $request, $id)
     {
         $request->validate([
             'titulo'    => 'nullable|string|max:150',
@@ -74,14 +86,20 @@ class TableroController extends Controller
         ]);
 
         $nota = TableroNota::findOrFail($id);
-        $esPorFecha = in_array($request->tipo, ['fecha', 'pruebas_software']);
+
+        $esPorFecha = in_array($request->tipo, [
+            'fecha',
+            'pruebas_software'
+        ]);
 
         $nota->update([
             'titulo'    => $request->titulo,
             'contenido' => $request->contenido,
             'tipo'      => $request->tipo,
             'fecha'     => $esPorFecha ? $request->fecha : null,
-            'fecha_fin' => $esPorFecha ? ($request->fecha_fin ?: $request->fecha) : null,
+            'fecha_fin' => $esPorFecha
+                ? ($request->fecha_fin ?: $request->fecha)
+                : null,
         ]);
 
         return back()->with('success', 'Información actualizada correctamente.');
@@ -90,18 +108,28 @@ class TableroController extends Controller
     public function eliminar($id)
     {
         TableroNota::findOrFail($id)->delete();
+
         return back()->with('success', 'Registro eliminado.');
     }
 
     public function mostrar(Request $request)
     {
-        $fechaSeleccionada =$request->input('fecha', now()->toDateString());
-        return view('tablero.mostrar', compact('fechaSeleccionada'));
+        $fechaSeleccionada = $request->input(
+            'fecha',
+            now()->toDateString()
+        );
+
+        $fechaSistema = now()->toDateString();
+
+        return view('tablero.mostrar', compact(
+            'fechaSeleccionada',
+            'fechaSistema'
+        ));
     }
 
     public function obtenerDatos(Request $request)
     {
-        $fecha =$request->input('fecha', now()->toDateString());
+        $fecha = $request->input('fecha', now()->toDateString());
 
         $generales = TableroNota::where('tipo', 'general')
             ->latest()
@@ -110,10 +138,11 @@ class TableroController extends Controller
         $porFecha = TableroNota::where('tipo', 'fecha')
             ->whereDate('fecha', '<=', $fecha)
             ->where(function ($q) use ($fecha) {
-                $q->whereDate('fecha_fin', '>=',$fecha)
-                  ->orWhere(function ($q2) use ($fecha) {
-                      $q2->whereNull('fecha_fin')->whereDate('fecha',$fecha);
-                  });
+                $q->whereDate('fecha_fin', '>=', $fecha)
+                    ->orWhere(function ($q2) use ($fecha) {
+                        $q2->whereNull('fecha_fin')
+                            ->whereDate('fecha', $fecha);
+                    });
             })
             ->latest()
             ->get(['id', 'titulo', 'contenido', 'fecha', 'fecha_fin']);
@@ -121,10 +150,11 @@ class TableroController extends Controller
         $pruebasSoftware = TableroNota::where('tipo', 'pruebas_software')
             ->whereDate('fecha', '<=', $fecha)
             ->where(function ($q) use ($fecha) {
-                $q->whereDate('fecha_fin', '>=',$fecha)
-                  ->orWhere(function ($q2) use ($fecha) {
-                      $q2->whereNull('fecha_fin')->whereDate('fecha',$fecha);
-                  });
+                $q->whereDate('fecha_fin', '>=', $fecha)
+                    ->orWhere(function ($q2) use ($fecha) {
+                        $q2->whereNull('fecha_fin')
+                            ->whereDate('fecha', $fecha);
+                    });
             })
             ->latest()
             ->get(['id', 'titulo', 'contenido', 'fecha', 'fecha_fin']);
@@ -134,6 +164,7 @@ class TableroController extends Controller
             'porFecha'        => $porFecha,
             'pruebasSoftware' => $pruebasSoftware,
             'hora'            => now()->format('h:i:s A'),
+            'fechaActual'     => now()->toDateString(),
         ]);
     }
 }
